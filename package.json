@@ -1,0 +1,11 @@
+{
+  "name": "prayer-calibration",
+  "version": "1.0.0",
+  "description": "Reproduce and check the Mihrab prayer-time calibration against official schedules",
+  "type": "module",
+  "bin": { "prayer-calibration": "verify.mjs" },
+  "engines": { "node": ">=18" },
+  "homepage": "https://mihrabhub.com",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": false
+}

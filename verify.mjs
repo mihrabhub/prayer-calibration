@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+// Mihrab prayer-time calibration: reproduce and check it yourself. No dependencies, Node 18+.
+//
+//   node verify.mjs --selftest                         the engine here = the engine in the Mihrab app (golden cases)
+//   node verify.mjs --country ID --year 2026           fetch the official schedule from its public API and compare
+//   node verify.mjs --country MY --year 2026 --month 3
+//   node verify.mjs --table city.csv --country MA --lat 34.0209 --lng -6.8416 --tz Africa/Casablanca
+//   node verify.mjs --study                            the figures we published for each country
+//
+// No official table is stored here: the API mode downloads it to your machine, the table mode reads your own file.
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const engine = require('./engine/calibrated-engine.cjs');
+const PRAYERS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const SOURCES = { ID: './sources/id.mjs', MY: './sources/my.mjs' };
+
+const args = {};
+for (let i = 2; i < process.argv.length; i++) {
+  const a = process.argv[i];
+  if (!a.startsWith('--')) continue;
+  const next = process.argv[i + 1];
+  args[a.slice(2)] = next === undefined || next.startsWith('--') ? true : (i++, next);
+}
+
+const fail = (msg) => { console.error('error: ' + msg); process.exit(2); };
+const toMin = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || '').trim()); return m ? +m[1] * 60 + +m[2] : null; };
+
+// Compare one day: official minutes vs engine minutes, per prayer. Midnight wrap is handled (e.g. 23:59 vs 00:00).
+function compareDay(place, official) {
+  const day = engine.calculateCalibratedDay({ ...place, dateStr: official.date });
+  const out = {};
+  for (const p of PRAYERS) {
+    const o = toMin(official[p]);
+    if (o === null) continue;
+    let d = toMin(day.prayers[p].time24) - o;
+    if (d > 720) d -= 1440; else if (d < -720) d += 1440;
+    out[p] = d;
+  }
+  return out;
+}
+
+function report(title, diffs) {
+  const rows = [];
+  const all = [];
+  for (const p of PRAYERS) {
+    const ds = diffs.map((d) => d[p]).filter((x) => x !== undefined);
+    if (!ds.length) continue;
+    all.push(...ds);
+    rows.push([p, ds.length, pct(ds, 0), pct(ds, 1), Math.max(...ds.map(Math.abs)), mae(ds)]);
+  }
+  rows.push(['all', all.length, pct(all, 0), pct(all, 1), Math.max(...all.map(Math.abs)), mae(all)]);
+  console.log('\n' + title);
+  console.log(pad('prayer', 9) + pad('times', 7) + pad('exact', 9) + pad('±1 min', 9) + pad('max', 5) + 'mean |d|');
+  for (const r of rows) console.log(pad(r[0], 9) + pad(r[1], 7) + pad(r[2] + '%', 9) + pad(r[3] + '%', 9) + pad(r[4], 5) + r[5]);
+  return { times: all.length, within1: +pct(all, 1), maxAbs: Math.max(...all.map(Math.abs)) };
+}
+const pct = (ds, lim) => (100 * ds.filter((d) => Math.abs(d) <= lim).length / ds.length).toFixed(2);
+const mae = (ds) => (ds.reduce((s, d) => s + Math.abs(d), 0) / ds.length).toFixed(3);
+const pad = (v, n) => String(v).padEnd(n);
+
+async function get(url) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'prayer-calibration-verify' }, signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) {
+      if (attempt >= 3) throw new Error(url + ': ' + e.message);
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+}
+
+function selftest() {
+  const golden = JSON.parse(readFileSync(new URL('./data/golden.json', import.meta.url), 'utf8'));
+  let ok = 0;
+  const bad = [];
+  for (const c of golden) {
+    const r = engine.calculateCalibratedDay(c.input);
+    if (PRAYERS.every((p) => r.prayers[p].timeMs === c.expected[p].timeMs)) ok++;
+    else bad.push(c.input.countryCode + ' ' + c.input.dateStr + ' ' + (c.input.asciiName || ''));
+  }
+  const v = JSON.parse(readFileSync(new URL('./engine/VERSION.json', import.meta.url), 'utf8'));
+  console.log(`engine rules ${v.rulesGeneratedAt}`);
+  console.log(`golden cases (computed by the Mihrab app's own engine): ${ok}/${golden.length} identical to the second`);
+  if (bad.length) { console.log('different:\n  ' + bad.slice(0, 20).join('\n  ')); process.exit(1); }
+}
+
+function study() {
+  const s = JSON.parse(readFileSync(new URL('./data/study.json', import.meta.url), 'utf8'));
+  console.log(pad('country', 9) + pad('period', 26) + pad('cities', 8) + pad('city-days', 11) + pad('±1 min', 9) + 'max');
+  for (const [cc, c] of Object.entries(s)) {
+    const m = c.studyMetrics || {};
+    console.log(pad(cc, 9) + pad(String(c.dateRange).slice(0, 24), 26) + pad(m.totalStudyCities ?? '', 8) + pad(m.totalCityDays ?? '', 11) + pad((m.afterExceptionsWithin1Pct ?? '') + '%', 9) + (m.maxAbs ?? ''));
+  }
+}
+
+async function api() {
+  const cc = String(args.country).toUpperCase();
+  if (!SOURCES[cc]) fail(`no public API adapter for ${cc} yet (available: ${Object.keys(SOURCES).join(', ')}). Use --table with your own CSV.`);
+  if (!engine.isCalibratedCountry(cc)) fail(`${cc} is not a calibrated country`);
+  const src = await import(SOURCES[cc]);
+  const year = +args.year || new Date().getFullYear();
+  const months = args.month ? [+args.month] : Array.from({ length: 12 }, (_, i) => i + 1);
+  const pick = args.city ? src.cities.filter((c) => c.name.toLowerCase() === String(args.city).toLowerCase() || c.id === args.city) : src.cities;
+  if (!pick.length) fail('unknown city; available: ' + src.cities.map((c) => c.name).join(', '));
+  console.log(`${cc} · ${src.name} · ${year}${args.month ? '-' + String(args.month).padStart(2, '0') : ''} · ${pick.length} cities`);
+  const all = [];
+  for (const city of pick) {
+    const diffs = [];
+    for (const m of months) {
+      let days;
+      try { days = await src.month(city, year, m, get); } catch (e) { console.log(`  ${city.name} ${m}: skipped (${e.message})`); continue; }
+      const place = { countryCode: cc, lat: city.lat, lng: city.lng, elevationM: city.elevationM || 0, timeZone: city.timeZone, studyCityId: city.studyCityId, asciiName: city.name };
+      for (const d of days) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) { console.log(`  ${city.name}: skipped a day with an unreadable date (${d.date})`); continue; }
+        diffs.push(compareDay(place, d));
+      }
+    }
+    if (!diffs.length) continue;
+    const r = report(`${city.name} (${city.id}) · ${diffs.length} days`, diffs);
+    all.push(...diffs);
+    if (args.details) printWorst(diffs);
+    void r;
+  }
+  if (all.length && pick.length > 1) report(`${cc} total · ${all.length} city-days`, all);
+}
+
+function printWorst(diffs) {
+  const worst = diffs.flatMap((d, i) => Object.entries(d).filter(([, v]) => Math.abs(v) > 1).map(([p, v]) => `day ${i + 1} ${p} ${v > 0 ? '+' : ''}${v}`));
+  if (worst.length) console.log('  over 1 minute: ' + worst.slice(0, 15).join(', ') + (worst.length > 15 ? ` … (${worst.length})` : ''));
+}
+
+function table() {
+  const cc = String(args.country || '').toUpperCase();
+  if (!engine.isCalibratedCountry(cc)) fail('--country must be a calibrated country (see --study)');
+  for (const k of ['lat', 'lng', 'tz']) if (args[k] === undefined) fail(`--${k} is required with --table`);
+  const lines = readFileSync(args.table, 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  const head = lines[0].split(/[,;\t]/).map((h) => h.trim().toLowerCase());
+  const col = (n) => head.indexOf(n);
+  for (const n of ['date', ...PRAYERS]) if (col(n) < 0 && n !== 'sunrise') fail(`the CSV needs a "${n}" column (header: date,fajr,sunrise,dhuhr,asr,maghrib,isha)`);
+  const place = { countryCode: cc, lat: +args.lat, lng: +args.lng, elevationM: +(args.elev || 0), timeZone: args.tz, studyCityId: args['study-city'] };
+  const diffs = lines.slice(1).map((l) => {
+    const c = l.split(/[,;\t]/).map((x) => x.trim());
+    const row = { date: c[col('date')] };
+    for (const p of PRAYERS) if (col(p) >= 0) row[p] = c[col(p)];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) fail(`bad date "${row.date}" (use YYYY-MM-DD)`);
+    return compareDay(place, row);
+  });
+  report(`${args.table} · ${cc} · ${diffs.length} days`, diffs);
+  if (args.details) printWorst(diffs);
+}
+
+if (args.selftest) selftest();
+else if (args.study) study();
+else if (args.table) table();
+else if (args.country) await api();
+else {
+  console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1, 10).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+}
