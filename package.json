@@ -1,7 +1,7 @@
 {
   "name": "prayer-calibration",
   "version": "1.0.0",
-  "description": "Reproduce and check the Mihrab prayer-time calibration against official schedules",
+  "description": "Verify the Mihrab prayer-time calibration against official schedules (verification only; to use the engine see mihrab-prayer)",
   "type": "module",
   "bin": { "prayer-calibration": "verify.mjs" },
   "engines": { "node": ">=18" },
