@@ -6,9 +6,9 @@
 
 [![countries](https://img.shields.io/badge/countries-23-0F6E56)](#results-at-a-glance)
 [![golden cases](https://img.shields.io/badge/golden%20cases-474%2F474-0F6E56)](#try-it-in-30-seconds)
-[![dependencies](https://img.shields.io/badge/dependencies-0-0F6E56)](package.json)
+[![engine](https://img.shields.io/badge/engine-mihrab--prayer-0F6E56)](https://github.com/mihrabhub/mihrab-prayer)
 [![node](https://img.shields.io/badge/node-%E2%89%A518-0F6E56)](package.json)
-[![license](https://img.shields.io/badge/license-verification%20only-B8862F)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT%20(scripts)-0F6E56)](LICENSE)
 
 [mihrabhub.com](https://mihrabhub.com) ·
 [How we prove it (article)](https://mihrabhub.com/prayer/verify-engine) ·
@@ -18,19 +18,20 @@
 </div>
 
 **Mihrab** computes prayer times with one calibrated rule per country: the angles, horizon and rounding that
-reproduce that country's official calendar. This repository is the exact engine inside the Mihrab app, every
-country's rule, and a tool that compares it with the official source, on your own machine.
+reproduce that country's official calendar. This repository verifies the official **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)**
+package directly against 474 golden cases and live official schedules.
 
 ## Try it in 30 seconds
 
 ```bash
 git clone --depth 1 https://github.com/mihrabhub/prayer-calibration
 cd prayer-calibration
+npm install
 node verify.mjs --selftest
 ```
 
 ```
-golden cases (computed by the Mihrab app's own engine): 474/474 identical to the second
+golden cases (verified against mihrab-prayer): 474/474 identical to the second
 ```
 
 Then compare with a live official schedule (Indonesia's Kemenag, downloaded to your machine):
@@ -116,7 +117,7 @@ few kilometres from the coordinates used here.
 
 ## How the calibration works
 
-1. **Astronomy.** The sun's position from the USNO equations, in `engine/solar-position.cjs`.
+1. **Astronomy.** The sun's position from the USNO equations, implemented in [`mihrab-prayer/src/astronomy.rs`](https://github.com/mihrabhub/mihrab-prayer/blob/main/src/astronomy.rs).
 2. **The rule.** For each country, the fajr and isha angles (or fixed minutes), the asr shadow, the horizon
    (sea level, terrain dip, or the authority's own convention) and the rounding.
 3. **The measure.** Every prayer of every day of every study city, compared with the official calendar.
@@ -129,14 +130,13 @@ few kilometres from the coordinates used here.
 Open an issue with the country, city, dates and the official source. If the official calendar changed, the rule is
 recalibrated and the app updated.
 
-## Using the engine in your project
+## Using the engine & License
 
-This repository is for verification only: read it, run it, publish what you find. It may not be used inside a
-product (see the [Mihrab Verification License](LICENSE), [Arabic](LICENSE_AR.md)).
+The verification scripts and test fixtures in this repository are licensed under the **MIT License** (see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE)).
 
-To use the engine, take the official library **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)**: the
-same rules and the same results (its tests replay the same 474 golden cases), for Rust, JavaScript, Python, Dart and
-C, free for free and paid products under the Mihrab Calibration Engine License.
+**Important:** The MIT License applies **only** to the verification scripts in this repository. It does **not** grant any license, waiver, or exception for **`mihrab-prayer`**, which is installed separately via npm and remains governed exclusively by the **[Mihrab Calibration Engine License 1.0](https://github.com/mihrabhub/mihrab-prayer/blob/main/LICENSE)**.
+
+To use the engine in your own app, install the official library **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)**:
 
 ```bash
 cargo add mihrab-prayer     # Rust
@@ -148,12 +148,11 @@ npm i mihrab-prayer         # JavaScript / TypeScript
 
 ## بالعربية
 
-يحسب **محراب** مواقيت الصلاة بقاعدة معايرة لكل دولة، تُطابق تقويمها الرسمي. هذا المستودع يتيح لأي أحد أن يتحقق من ذلك
-بنفسه: المحرك هنا هو نفسه الذي في التطبيق، والقواعد كاملة في `engine/calibrated-rules.json`، ولا نحتفظ بأي جدول رسمي.
+يحسب **محراب** مواقيت الصلاة بقاعدة معايرة لكل دولة تُطابق تقويمها الرسمي. يتيح هذا المستودع التحقق المباشر من المكتبة الرسمية **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)** أمام 474 حالة ذهبية وأمام الجداول الرسمية الحية دون الاحتفاظ بأي جدول رسمي.
 
-- `node verify.mjs --selftest`: التأكد أن المحرك هنا يطابق محرك التطبيق.
+- `npm install && node verify.mjs --selftest`: التأكد أن مكتبة `mihrab-prayer` تطابق محرك التطبيق في 474 حالة.
 - `node verify.mjs --study`: أرقام دراستنا المنشورة لكل دولة.
-- `node verify.mjs --country ID --year 2026`: تنزيل الجدول الرسمي من واجهته العامة ومقارنته يومًا بيوم.
+- `node verify.mjs --country ID --year 2026`: جلب الجدول الرسمي من واجهته العامة ومقارنته يومًا بيوم.
 - `node verify.mjs --table ملف.csv --country XX --lat .. --lng .. --tz ..`: المقارنة بجدول تأتي به أنت.
 
-**استعمال المحرك في مشروعك:** هذا المستودع للتحقق فقط، ولا يجوز استعماله داخل أي منتج (انظر [ترخيص التحقق](LICENSE_AR.md)). لاستعمال المحرك استعمل المكتبة الرسمية [mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer): القواعد نفسها والنتائج نفسها، لـ Rust وJavaScript وPython وDart وC، ومسموحة للمشاريع المجانية والمدفوعة بشروط ترخيصها.
+**الترخيص:** تخضع سكربتات التحقق في هذا المستودع لترخيص **MIT** (انظر [`LICENSE`](LICENSE) و[`NOTICE`](NOTICE))، بينما تبقى مكتبة **`mihrab-prayer`** خاضعة لترخيصها الخاص (**Mihrab Calibration Engine License 1.0**) دون أي استثناء أو تنازل.

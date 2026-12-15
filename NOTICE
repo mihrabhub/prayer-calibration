@@ -1,7 +1,27 @@
-Mihrab prayer-time calibration: verification repository
-Copyright (c) 2026 Mihrab Team — https://mihrabhub.com — https://github.com/mihrabhub/prayer-calibration
+NOTICE — Scope of the MIT License & Protection of the Mihrab Engine
 
-Licensed under the Mihrab Verification License 1.0 (see LICENSE, Arabic translation in LICENSE_AR.md).
-For verification only. To use the engine in a product, use https://github.com/mihrabhub/mihrab-prayer.
+1. Scope of This Repository's License
+   The MIT License in the accompanying LICENSE file applies EXCLUSIVELY to the
+   verification scripts (`verify.mjs`, `sources/*.mjs`), reference test fixtures
+   (`data/golden.json`, `data/study.json`), and documentation authored inside
+   this repository (`mihrabhub/prayer-calibration`).
 
-Contact: contact@mihrabhub.com
+2. No Implied License, Waiver, or Relicensing of `mihrab-prayer`
+   Nothing in the MIT License for this repository grants any license, right,
+   exemption, waiver, or sublicense with respect to the Mihrab prayer-time
+   engine (`mihrab-prayer`) or its underlying calibration rules.
+
+   `mihrab-prayer` (https://github.com/mihrabhub/mihrab-prayer) is NOT licensed
+   under the MIT License. It is separately licensed under the
+   **Mihrab Calibration Engine License 1.0**:
+   https://github.com/mihrabhub/mihrab-prayer/blob/main/LICENSE
+
+   Any installation, execution, integration, or redistribution of
+   `mihrab-prayer` (whether via npm, PyPI, crates.io, or source) remains
+   strictly governed by the Mihrab Calibration Engine License 1.0, including
+   its attribution, compliance, and update obligations.
+
+3. Official National Calendars
+   Official prayer-time schedules fetched live during verification remain the
+   property of their respective national religious authorities and are not
+   redistributed by this repository.

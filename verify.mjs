@@ -1,20 +1,31 @@
 #!/usr/bin/env node
-// Mihrab prayer-time calibration: reproduce and check it yourself. No dependencies, Node 18+.
+// Mihrab prayer-time calibration: reproduce and check it yourself using the official `mihrab-prayer` package (Node 18+).
 //
-//   node verify.mjs --selftest                         the engine here = the engine in the Mihrab app (golden cases)
+//   npm install
+//   node verify.mjs --selftest                         verify `mihrab-prayer` against 474 golden cases from the Mihrab app
 //   node verify.mjs --country ID --year 2026           fetch the official schedule from its public API and compare
 //   node verify.mjs --country MY --year 2026 --month 3
 //   node verify.mjs --table city.csv --country MA --lat 34.0209 --lng -6.8416 --tz Africa/Casablanca
 //   node verify.mjs --study                            the figures we published for each country
 //
-// No official table is stored here: the API mode downloads it to your machine, the table mode reads your own file.
-import { createRequire } from 'node:module';
+// No official table is stored here: the API mode fetches it live, the table mode reads your own CSV.
 import { readFileSync } from 'node:fs';
+import { calculateDay, isCalibratedCountry } from 'mihrab-prayer';
 
-const require = createRequire(import.meta.url);
-const engine = require('./engine/calibrated-engine.cjs');
 const PRAYERS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const SOURCES = { ID: './sources/id.mjs', MY: './sources/my.mjs' };
+
+function toLocation(place) {
+  return {
+    latitude: place.lat,
+    longitude: place.lng,
+    time_zone: place.timeZone,
+    country_code: place.countryCode,
+    city_name: place.asciiName || place.city || undefined,
+    city_id: place.cityId || place.studyCityId || undefined,
+    elevation_m: place.elevationM || 0,
+  };
+}
 
 const args = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -29,12 +40,12 @@ const toMin = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || '')
 
 // Compare one day: official minutes vs engine minutes, per prayer. Midnight wrap is handled (e.g. 23:59 vs 00:00).
 function compareDay(place, official) {
-  const day = engine.calculateCalibratedDay({ ...place, dateStr: official.date });
+  const day = calculateDay(toLocation(place), official.date);
   const out = {};
   for (const p of PRAYERS) {
     const o = toMin(official[p]);
     if (o === null) continue;
-    let d = toMin(day.prayers[p].time24) - o;
+    let d = toMin(day[p].time24) - o;
     if (d > 720) d -= 1440; else if (d < -720) d += 1440;
     out[p] = d;
   }
@@ -78,13 +89,11 @@ function selftest() {
   let ok = 0;
   const bad = [];
   for (const c of golden) {
-    const r = engine.calculateCalibratedDay(c.input);
-    if (PRAYERS.every((p) => r.prayers[p].timeMs === c.expected[p].timeMs)) ok++;
+    const r = calculateDay(toLocation(c.input), c.input.dateStr);
+    if (PRAYERS.every((p) => r[p].timestamp_ms === c.expected[p].timeMs)) ok++;
     else bad.push(c.input.countryCode + ' ' + c.input.dateStr + ' ' + (c.input.asciiName || ''));
   }
-  const v = JSON.parse(readFileSync(new URL('./engine/VERSION.json', import.meta.url), 'utf8'));
-  console.log(`engine rules ${v.rulesGeneratedAt}`);
-  console.log(`golden cases (computed by the Mihrab app's own engine): ${ok}/${golden.length} identical to the second`);
+  console.log(`golden cases (verified against mihrab-prayer): ${ok}/${golden.length} identical to the second`);
   if (bad.length) { console.log('different:\n  ' + bad.slice(0, 20).join('\n  ')); process.exit(1); }
 }
 
@@ -100,7 +109,7 @@ function study() {
 async function api() {
   const cc = String(args.country).toUpperCase();
   if (!SOURCES[cc]) fail(`no public API adapter for ${cc} yet (available: ${Object.keys(SOURCES).join(', ')}). Use --table with your own CSV.`);
-  if (!engine.isCalibratedCountry(cc)) fail(`${cc} is not a calibrated country`);
+  if (!isCalibratedCountry(cc)) fail(`${cc} is not a calibrated country`);
   const src = await import(SOURCES[cc]);
   const year = +args.year || new Date().getFullYear();
   const months = args.month ? [+args.month] : Array.from({ length: 12 }, (_, i) => i + 1);
@@ -135,7 +144,7 @@ function printWorst(diffs) {
 
 function table() {
   const cc = String(args.country || '').toUpperCase();
-  if (!engine.isCalibratedCountry(cc)) fail('--country must be a calibrated country (see --study)');
+  if (!isCalibratedCountry(cc)) fail('--country must be a calibrated country (see --study)');
   for (const k of ['lat', 'lng', 'tz']) if (args[k] === undefined) fail(`--${k} is required with --table`);
   const lines = readFileSync(args.table, 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
   const head = lines[0].split(/[,;\t]/).map((h) => h.trim().toLowerCase());

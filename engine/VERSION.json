@@ -1,9 +1,0 @@
-{
- "rulesGeneratedAt": "2026-11-21T22:51:30.193Z",
- "files": {
-  "solar-position.cjs": "54a97e0b0d16cd35e1954a352e263364313264df48e23811c2ee4c0214ff680a",
-  "calibrated-engine.cjs": "a0347cf1d9497da4bc3b37c1eab24387a699a348e8dd29bd4aba95acea51b352",
-  "calibrated-rules.json": "ba503b49a0ce546dd08341e5135d66f5ecab49bd3e232ff0f1e6dd8aec436de9"
- },
- "goldenCases": 474
-}
