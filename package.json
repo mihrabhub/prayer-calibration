@@ -3,12 +3,17 @@
   "version": "1.1.0",
   "description": "Verification suite for the Mihrab prayer-time engine (mihrab-prayer) against official national schedules",
   "type": "module",
-  "bin": { "prayer-calibration": "verify.mjs" },
-  "engines": { "node": ">=18" },
+  "bin": {
+    "prayer-calibration": "verify.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "homepage": "https://mihrabhub.com/prayer/verify-engine",
   "license": "MIT",
   "dependencies": {
-    "mihrab-prayer": "^1.0.8"
+    "adhan": "^4.4.6",
+    "mihrab-prayer": "^1.2.2"
   },
   "private": false
 }

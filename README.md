@@ -5,7 +5,6 @@
 **Prayer times that match the official calendar, in 23 countries. Don't trust us: run it.**
 
 [![countries](https://img.shields.io/badge/countries-23-0F6E56)](#results-at-a-glance)
-[![golden cases](https://img.shields.io/badge/golden%20cases-474%2F474-0F6E56)](#try-it-in-30-seconds)
 [![engine](https://img.shields.io/badge/engine-mihrab--prayer-0F6E56)](https://github.com/mihrabhub/mihrab-prayer)
 [![node](https://img.shields.io/badge/node-%E2%89%A518-0F6E56)](package.json)
 [![license](https://img.shields.io/badge/license-MIT%20(scripts)-0F6E56)](LICENSE)
@@ -19,7 +18,7 @@
 
 **Mihrab** computes prayer times with one calibrated rule per country: the angles, horizon and rounding that
 reproduce that country's official calendar. This repository verifies the official **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)**
-package directly against 474 golden cases and live official schedules.
+package directly against live official schedules and tables you provide.
 
 ## Try it in 30 seconds
 
@@ -27,16 +26,6 @@ package directly against 474 golden cases and live official schedules.
 git clone --depth 1 https://github.com/mihrabhub/prayer-calibration
 cd prayer-calibration
 npm install
-node verify.mjs --selftest
-```
-
-```
-golden cases (verified against mihrab-prayer): 474/474 identical to the second
-```
-
-Then compare with a live official schedule (Indonesia's Kemenag, downloaded to your machine):
-
-```bash
 node verify.mjs --country ID --year 2026 --month 3
 ```
 
@@ -73,8 +62,8 @@ Where a country publishes no calendar there is nothing to compare with; the engi
 
 | Command | What it shows |
 |---|---|
-| `node verify.mjs --selftest` | The engine here gives the same times, to the second, as the engine inside the app (`data/golden.json`, 474 cases in 23 countries). |
 | `node verify.mjs --study` | The figures we published for each country: period, cities, city-days, share within one minute, largest difference. |
+| `node verify.mjs --track --country KZ --lat 43.2389 --lng 76.8897 --tz Asia/Almaty` | The times follow the sun at that place through the year: what a general method with fixed minute offsets, a table reused in later years, one table for a wider area, and (where the authority counts it) elevation would get wrong instead. Differences are measured on UTC instants. |
 | `node verify.mjs --country ID --year 2026` | Downloads the official schedule from the public API and compares every prayer of every day. |
 | `node verify.mjs --table file.csv --country XX --lat .. --lng .. --tz ..` | The same comparison with a table you provide, for any of the 23 countries. |
 
@@ -148,10 +137,10 @@ npm i mihrab-prayer         # JavaScript / TypeScript
 
 ## بالعربية
 
-يحسب **محراب** مواقيت الصلاة بقاعدة معايرة لكل دولة تُطابق تقويمها الرسمي. يتيح هذا المستودع التحقق المباشر من المكتبة الرسمية **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)** أمام 474 حالة ذهبية وأمام الجداول الرسمية الحية دون الاحتفاظ بأي جدول رسمي.
+يحسب **محراب** مواقيت الصلاة بقاعدة معايرة لكل دولة تُطابق تقويمها الرسمي. يتيح هذا المستودع التحقق المباشر من المكتبة الرسمية **[mihrab-prayer](https://github.com/mihrabhub/mihrab-prayer)** أمام الجداول الرسمية الحية وأمام جداول تأتي بها أنت دون الاحتفاظ بأي جدول رسمي.
 
-- `npm install && node verify.mjs --selftest`: التأكد أن مكتبة `mihrab-prayer` تطابق محرك التطبيق في 474 حالة.
 - `node verify.mjs --study`: أرقام دراستنا المنشورة لكل دولة.
+- `node verify.mjs --track --country KZ --lat .. --lng .. --tz ..`: أن الأوقات تتبع الشمس في ذلك المكان على مدار السنة، وكم يخطئ بدلًا منها: طريقة عامة بإزاحات ثابتة، أو جدول يُعاد في السنوات التالية، أو جدول واحد لمنطقة أوسع، أو الارتفاع حيث تعتدّ به الجهة الرسمية.
 - `node verify.mjs --country ID --year 2026`: جلب الجدول الرسمي من واجهته العامة ومقارنته يومًا بيوم.
 - `node verify.mjs --table ملف.csv --country XX --lat .. --lng .. --tz ..`: المقارنة بجدول تأتي به أنت.
 
